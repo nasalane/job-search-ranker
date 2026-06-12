@@ -1,31 +1,76 @@
-# Explainable Job Recommendation System
+# Job Recommendation System
 
 A hybrid **search + recommendation** engine over real job postings that ranks
 jobs for a user (profile *or* free-text query), explains every recommendation,
-and is evaluated **rigorously** — held-out queries, bootstrap confidence
+and is evaluated **rigorously**: held-out queries, bootstrap confidence
 intervals, paired significance tests, ablations, and beyond-accuracy + XAI
 metrics.
 
-```
- query / profile
-        │
-        ▼
-┌───────────────┐   BM25 (lexical)  ┐
-│   RETRIEVAL   │   Dense (MiniLM)  ├──► RRF hybrid candidate pool (top-100)
-└───────────────┘                  ┘
-        │
-        ▼
-┌───────────────┐  skill overlap · seniority · location · salary · recency · text scores
-│   FEATURES    │  (20 signals — category is deliberately NOT a feature)
-└───────────────┘
-        │
-        ▼
-┌───────────────┐  LightGBM LambdaMART  →  re-ranked top-k
-│    RANKER     │
-└───────────────┘
-        │
-        ├──► SHAP attributions  (which signals drove the score)
-        └──► natural-language "why this job" reasons
+```mermaid
+flowchart LR
+
+    %% Input
+    Q([User Query / Profile])
+
+    %% Retrieval Layer
+    subgraph RET["Retrieval Layer"]
+        BM25["BM25<br/>Lexical Search"]
+        DENSE["MiniLM<br/>Dense Retrieval"]
+    end
+
+    %% Candidate Generation
+    POOL["Hybrid Candidate Pool<br/>RRF Fusion (Top 100 Jobs)"]
+
+    %% Feature Engineering Layer
+    subgraph FE["Feature Engineering Layer"]
+        FEAT["20+ Ranking Features<br/>• Skill overlap<br/>• Seniority match<br/>• Location fit<br/>• Salary fit<br/>• Recency<br/>• BM25 score<br/>• Embedding similarity<br/>• Experience match<br/>• Company signals"]
+    end
+
+    %% Ranking Layer
+    subgraph RL["Ranking Layer"]
+        RANK["LightGBM LambdaMART<br/>Learning-to-Rank"]
+    end
+
+    %% Output
+    TOPK["Top-K Ranked Jobs"]
+
+    %% Explainability Layer
+    subgraph EXP["Explanation Layer"]
+        SHAP["SHAP Attributions<br/>Feature Importance"]
+        WHY["Natural-Language<br/>Why-this-Job Explanation"]
+    end
+
+    %% Flow
+    Q --> BM25
+    Q --> DENSE
+
+    BM25 --> POOL
+    DENSE --> POOL
+
+    POOL --> FEAT
+    FEAT --> RANK
+
+    RANK --> TOPK
+
+    TOPK --> SHAP
+    TOPK --> WHY
+
+    %% Styling
+    classDef query fill:#FFE082,stroke:#F57F17,color:#000,stroke-width:2px;
+    classDef retrieval fill:#90CAF9,stroke:#1565C0,color:#000,stroke-width:2px;
+    classDef candidate fill:#B39DDB,stroke:#512DA8,color:#000,stroke-width:2px;
+    classDef feature fill:#A5D6A7,stroke:#2E7D32,color:#000,stroke-width:2px;
+    classDef ranking fill:#FFAB91,stroke:#D84315,color:#000,stroke-width:2px;
+    classDef output fill:#CE93D8,stroke:#6A1B9A,color:#000,stroke-width:2px;
+    classDef explain fill:#FFF59D,stroke:#F9A825,color:#000,stroke-width:2px;
+
+    class Q query;
+    class BM25,DENSE retrieval;
+    class POOL candidate;
+    class FEAT feature;
+    class RANK ranking;
+    class TOPK output;
+    class SHAP,WHY explain;
 ```
 
 ## Results (held-out test set, 300 queries)
@@ -111,21 +156,7 @@ ANN recall vs exact top-10 is **0.996** — essentially lossless. Brute force is
 default so the reported metrics are exact; switch to ANN for production scale.
 (FAISS + Torch both ship OpenMP — set `KMP_DUPLICATE_LIB_OK=TRUE` on macOS.)
 
-## Layout
 
-```
-src/jobrec/
-  data/        download, cleaning, taxonomy, benchmark + graded relevance
-  features/    sparse skill index, structured (query,job) features
-  rank/        BM25 / dense / hybrid / FAISS-ANN retrievers, LambdaMART ranker, pipeline
-  explain/     SHAP attributions + natural-language reasons
-  eval/        metrics, significance, beyond-accuracy, explanation quality,
-               temporal generalization, fairness audit, harness
-  serve/       FastAPI service + Streamlit UI
-scripts/       01_build_data · 02_train_ranker · 03_evaluate · 04_serve
-tests/         metrics & relevance unit tests
-config.yaml    every tunable in one place
-```
 
 ## Configuration
 
