@@ -1,17 +1,14 @@
 # Evaluation Protocol
 
-This document states exactly how the system is evaluated and why the results are
-trustworthy. The guiding principle: **be transparent about a semi-synthetic
-benchmark, and lean on comparative rigor (baselines + ablations + significance)
-rather than on absolute numbers.**
+This document states exactly how the system is evaluated.
 
 ## 1. The relevance problem
 
-The public dataset has rich content but **no observed user→job labels** (clicks,
+The public dataset has rich content but **no observed user→job labels** (interactions: clicks,
 applies). So a ground-truth relevance signal has to be constructed. We use a
-transparent, fully-specified **graded utility model** rather than a black box.
+transparent and specified **graded utility model** rather than a black box.
 
-For a query `q` (a user profile or a search string with an intended role) and a
+For a query `q` (a user profile or a search string with an intended role, skills...) and a
 candidate job `j`:
 
 ```
@@ -33,7 +30,7 @@ against the complete relevant set. Tuned thresholds give a realistic
 recommendation setting: median ≈ 320 relevant and ≈ 14 "ideal" (grade-3) jobs
 per query (no empty queries).
 
-## 2. Why this is leak-free where it matters
+## 2. Prevent data leakage
 
 The dominant term in the label is the candidate's **category/family**
 (`job_title_short`). That label is **never given to the ranker as a feature**
@@ -43,7 +40,7 @@ overlap, seniority, location, recency). So category-anchored relevance is a
 genuine ranking task, not a lookup.
 
 The skill / location / seniority terms in the label **do** overlap with model
-features by construction. We do not hide this — we audit it (§4) and we report
+features by construction. We do not hide this: we audit it (§4) and we report
 text-only baselines (BM25, dense) that cannot see any structured signal.
 
 ## 3. Splits and queries
@@ -61,7 +58,7 @@ text-only baselines (BM25, dense) that cannot see any structured signal.
   leakage a random split could permit. The learned ranker still wins decisively
   here (NDCG@10 0.50 vs 0.20, p≈1e-44).
 
-## 4. What we measure
+## 4. Metrics
 
 **Accuracy** — NDCG@{1,5,10,20} (graded, `2^rel−1` gains), MAP@10, MRR,
 Precision@k, Recall@k, HitRate@k, R-precision. Each reported as a mean with a
@@ -72,7 +69,7 @@ Wilcoxon signed-rank test, a bootstrap CI on the mean difference, and Cohen's
 dₖ effect size. A comparison is "significant" only if `p < 0.05` *and* the
 difference CI excludes 0.
 
-**Ablation (leakage audit)** — a second ranker is trained with the skill
+**Ablation (leakage ckeck)** — a second ranker is trained with the skill
 features removed (`Learned − skills`). It still beats every baseline, and the
 full ranker beats it significantly — so the headline gains are not an artifact
 of the skill↔label coupling.
@@ -82,7 +79,7 @@ entropy, novelty (self-information vs. an interaction-free popularity proxy),
 serendipity (relevant *and* unexpected vs. a BM25 baseline), catalog coverage,
 and Gini concentration (popularity bias).
 
-**Explanation quality** —
+**Explanation quality** 
 - *Comprehensiveness*: score drop when the top-3 SHAP-attributed features are
   masked (higher = attributions are faithful).
 - *Sufficiency*: score gap when only the top-3 are kept (≈0 = they suffice).
@@ -102,7 +99,7 @@ legally-sensitive domain:
 - *Provider exposure*: employers tiered by posting volume; exposure share vs.
   availability share to detect long-tail starvation and concentration.
 
-These are descriptive audits, not guarantees — the value is that the system
+These are descriptive audits, not guarantees. The value is that the system
 *measures* disparities (and indeed surfaces one: NDCG varies ~0.55× across roles).
 
 ## 5. Reproducing
@@ -124,4 +121,4 @@ Everything is seeded; embeddings and the trained ranker are cached under
   let the same metrics, ranker and explanations report **observed-label** numbers
   with no code changes beyond the loader.
 - The corpus is data/analytics roles only (~10 categories), which keeps the
-  benchmark clean and laptop-sized; broadening the dataset broadens coverage.
+  benchmark clean and quite focused; broadening the dataset broadens coverage.
