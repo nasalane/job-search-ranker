@@ -1,0 +1,52 @@
+# ---------------------------------------------------------------------------
+# Explainable Job Recommendation System — central configuration
+# ---------------------------------------------------------------------------
+seed: 42
+
+paths:
+  raw_dir: data/raw
+  processed_dir: data/processed
+  artifacts_dir: artifacts
+
+data:
+  hf_dataset: lukebarousse/data_jobs
+  # Cap rows for a laptop-friendly, fully reproducible corpus. Set null for all.
+  max_rows: 60000
+  # Drop postings missing the fields we depend on.
+  require_skills: true
+  min_skills: 2
+
+# Ground-truth relevance is derived from the standardized job category
+# (`job_title_short`) plus skill overlap. See data/relevance.py for the protocol.
+benchmark:
+  n_profile_queries: 400      # profile -> jobs queries
+  n_text_queries: 200         # free-text -> jobs queries
+  test_size: 0.5              # fraction of queries held out for evaluation
+  candidates_per_query: 200   # pooled candidate depth judged per query
+  rel_same_category: 3        # graded relevance: exact category match
+  rel_adjacent: 1             # related category (see CATEGORY_GROUPS)
+  rel_skill_threshold: 0.30   # skill-Jaccard above this lifts relevance by 1
+
+retrieval:
+  bm25_top_k: 200
+  dense_model: sentence-transformers/all-MiniLM-L6-v2
+  dense_top_k: 200
+  hybrid_alpha: 0.5           # weight on dense vs bm25 in RRF/linear fusion
+  fusion: rrf                 # rrf | linear
+
+ranker:
+  model: lightgbm             # lightgbm (LambdaMART) | logistic | linear
+  num_leaves: 31
+  learning_rate: 0.05
+  n_estimators: 400
+  rerank_depth: 100           # rerank top-N candidates from retrieval
+
+eval:
+  k_values: [1, 5, 10, 20]
+  primary_metric: ndcg@10
+  bootstrap_samples: 1000
+  ci: 0.95
+
+serve:
+  host: 127.0.0.1
+  port: 8000

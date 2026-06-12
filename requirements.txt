@@ -1,0 +1,29 @@
+# Core
+numpy
+pandas
+scipy
+scikit-learn
+pyyaml
+pyarrow
+
+# Data
+datasets
+requests
+
+# Retrieval / ranking
+rank_bm25
+sentence-transformers
+torch
+lightgbm
+faiss-cpu            # optional ANN retriever for catalogue scale
+
+# Explainability
+shap
+
+# Serving
+fastapi
+uvicorn[standard]
+streamlit
+
+# Dev
+pytest
